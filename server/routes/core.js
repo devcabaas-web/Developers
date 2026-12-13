@@ -576,7 +576,19 @@ router.get('/attendance/monthly', (req, res) => {
     const total = r.present + r.absent + r.late + r.excused;
     return { ...r, total, rate: total ? round(((r.present + r.late) / total) * 100, 1) : 0 };
   });
-  res.json({ month, class_id: classId || null, data: rows });
+  const summary = rows.reduce(
+    (acc, r) => ({
+      total: acc.total + r.total,
+      present: acc.present + r.present,
+      absent: acc.absent + r.absent,
+      late: acc.late + r.late,
+      excused: acc.excused + r.excused,
+      students: acc.students + 1,
+    }),
+    { total: 0, present: 0, absent: 0, late: 0, excused: 0, students: 0 },
+  );
+  summary.rate = summary.total ? round(((summary.present + summary.late) / summary.total) * 100, 1) : 0;
+  res.json({ month, class_id: classId || null, data: rows, summary });
 });
 
 /* ------------------------------------------------------------------ */

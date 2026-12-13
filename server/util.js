@@ -21,8 +21,10 @@ export function todayIso() {
 }
 
 export function parsePaging(query) {
-  const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
-  const pageSize = Math.min(200, Math.max(1, Number.parseInt(query.pageSize ?? '20', 10) || 20));
+  const rawPage = query.page ?? query.pageIndex ?? '1';
+  const rawSize = query.page_size ?? query.pageSize ?? '20';
+  const page = Math.max(1, Number.parseInt(rawPage, 10) || 1);
+  const pageSize = Math.min(200, Math.max(1, Number.parseInt(rawSize, 10) || 20));
   return { page, pageSize, offset: (page - 1) * pageSize };
 }
 
