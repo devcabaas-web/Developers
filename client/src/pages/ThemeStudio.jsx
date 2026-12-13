@@ -1,30 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useSession } from '../App.jsx';
-import { applyTheme, COLOR_KEYS, FONT_STACKS } from '../theme.js';
+import { applyTheme, COLOR_KEYS, COLOR_LABELS, TYPOGRAPHY_FIELDS } from '../theme.js';
 import { Card, Alert, Loading } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
-const TYPOGRAPHY_KEYS = ['fontFamily', 'headingFont', 'bodyFont', 'dashboardFont', 'tableFont', 'buttonFont'];
-
-const LABELS = {
-  primary: 'Primary',
-  secondary: 'Secondary',
-  accent: 'Accent',
-  sidebar: 'Sidebar',
-  header: 'Header',
-  background: 'Background',
-  card: 'Card',
-  text: 'Text',
-  muted: 'Muted text',
-  border: 'Border',
-  button: 'Button',
-  buttonText: 'Button text',
-  success: 'Success',
-  warning: 'Warning',
-  error: 'Error',
-  info: 'Info',
-};
+const TYPOGRAPHY_KEYS = TYPOGRAPHY_FIELDS.map((field) => field.key);
+const LABELS = COLOR_LABELS;
 
 export default function ThemeStudio() {
   const { session, t, notify, setTheme } = useSession();
@@ -32,7 +14,10 @@ export default function ThemeStudio() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const fonts = useMemo(() => Object.keys(FONT_STACKS || {}), []);
+  const fonts = useMemo(() => {
+    const raw = session.fonts || [];
+    return (Array.isArray(raw) ? raw : Object.keys(raw)).filter(Boolean);
+  }, [session.fonts]);
   const presets = useMemo(() => {
     const raw = session.presets;
     if (!raw) return [];
@@ -136,7 +121,7 @@ export default function ThemeStudio() {
                     <span key={key} style={{ background: preset.colors?.[key] || '#ccc' }} />
                   ))}
                 </span>
-                <span>{preset.name}</span>
+                <span>{preset.label || preset.name}</span>
                 <span className="muted small">{preset.mode}</span>
               </button>
             ))}
@@ -257,10 +242,10 @@ export default function ThemeStudio() {
             </div>
             <div className="tp-body" style={{ background: draft.colors?.background }}>
               <div className="tp-card" style={{ background: draft.colors?.card, borderColor: draft.colors?.border }}>
-                <strong style={{ color: draft.colors?.text, fontFamily: FONT_STACKS[draft.typography?.headingFont] }}>
+                <strong style={{ color: draft.colors?.text, fontFamily: `'${draft.typography?.headingFont}', sans-serif` }}>
                   {session.school?.name || t('app.name')}
                 </strong>
-                <p style={{ color: draft.colors?.muted, fontFamily: FONT_STACKS[draft.typography?.bodyFont] }}>
+                <p style={{ color: draft.colors?.muted, fontFamily: `'${draft.typography?.bodyFont}', sans-serif` }}>
                   {t('theme.preview_text')}
                 </p>
                 <div className="row">
