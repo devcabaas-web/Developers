@@ -1,5 +1,5 @@
 import express from 'express';
-import { get, run, all, nowIso } from '../db.js';
+import { get, run, all, uuid, nowIso } from '../db.js';
 import {
   SESSION_COOKIE,
   CSRF_COOKIE,
@@ -64,7 +64,6 @@ export function saveTheme(schoolId, theme, userId) {
       existing.id,
     ]);
   } else {
-    const { uuid } = require('../db.js');
     run(
       'INSERT INTO app_settings (id, school_id, key, value, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
       [uuid(), schoolId ?? null, 'theme', value, userId ?? null, nowIso()],
