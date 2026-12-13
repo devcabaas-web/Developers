@@ -200,6 +200,17 @@ export function audit(req, { action, module, entity = null, entityId = null, det
   }
 }
 
+/** Creates an in-app notification row (optionally linked to a student). */
+export function notify(schoolId, { userId = null, studentId = null, title, body = null, type = 'info', link = null }) {
+  const id = uuid();
+  run(
+    `INSERT INTO notifications (id, school_id, user_id, student_id, title, body, type, link, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, schoolId, userId, studentId, title, body, type, link, nowIso(), nowIso()],
+  );
+  return id;
+}
+
 const buckets = new Map();
 
 export function rateLimit({ windowMs = 60_000, max = 120, keyPrefix = 'global' } = {}) {
