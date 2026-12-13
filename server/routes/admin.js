@@ -448,7 +448,7 @@ function seedStarterStructure(schoolId, now) {
       run(
         `INSERT INTO sections (id, school_id, class_id, name, capacity, room, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, 20, ?, 'active', ?, ?)`,
-        [uuid(), schoolId, classId, section, 20, `${name}-${section}`, now, now],
+        [uuid(), schoolId, classId, section, `${name}-${section}`, now, now],
       );
     });
   });
