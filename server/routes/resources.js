@@ -1,6 +1,14 @@
 import express from 'express';
 import { RESOURCES, displayLabel } from '../resources.js';
-import { all, get, run, uuid, nowIso } from '../db.js';
+import { all, get, run, uuid, nowIso, tx } from '../db.js';
+import {
+  prepareCreate,
+  afterCreate,
+  prepareUpdate,
+  afterUpdate,
+  prepareDelete,
+  afterDelete,
+} from '../business.js';
 import { ApiError, badRequest, conflict, notFound, parsePaging, validateField, toCsv } from '../util.js';
 import { audit, portalStudentIds } from '../security.js';
 import { hasPermission } from '../permissions.js';
@@ -288,7 +296,8 @@ router.post('/:resource', (req, res, next) => {
     ensurePerm(req, resource.module, 'create');
     if (isPortalUser(req.user)) throw new ApiError(403, 'Portal accounts cannot create records here');
     const schoolId = requireTenant(req);
-    const values = validateResource(resource, req.body, { schoolId });
+    const base = validateResource(resource, req.body, { schoolId });
+    const values = prepareCreate(key, base, { schoolId, user: req.user });
     for (const col of resource.autoUser ?? []) {
       if (values[col] === undefined) values[col] = req.user.id;
     }
@@ -296,11 +305,15 @@ router.post('/:resource', (req, res, next) => {
     const now = nowIso();
     const payload = { ...values, id, school_id: schoolId, created_at: now, updated_at: now };
     const cols = Object.keys(payload);
-    run(
-      `INSERT INTO ${resource.table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
-      cols.map((c) => payload[c]),
-    );
-    const row = get(`SELECT * FROM ${resource.table} WHERE id = ?`, [id]);
+    const row = tx(() => {
+      run(
+        `INSERT INTO ${resource.table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
+        cols.map((c) => payload[c]),
+      );
+      const created = get(`SELECT * FROM ${resource.table} WHERE id = ?`, [id]);
+      afterCreate(key, created, { schoolId, user: req.user });
+      return created;
+    });
     audit(req, {
       action: 'create',
       module: resource.module,
@@ -329,13 +342,18 @@ router.patch('/:resource/:id', (req, res, next) => {
       throw new ApiError(403, 'Portal accounts cannot edit records here');
     }
     ensurePerm(req, resource.module, 'edit');
-    const values = validateResource(resource, req.body, { partial: true, schoolId });
+    const validated = validateResource(resource, req.body, { partial: true, schoolId });
+    const values = prepareUpdate(key, validated, existing, { schoolId, user: req.user });
     const cols = Object.keys(values);
-    run(
-      `UPDATE ${resource.table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND school_id = ?`,
-      [...cols.map((c) => values[c]), nowIso(), req.params.id, schoolId],
-    );
-    const row = get(`SELECT * FROM ${resource.table} WHERE id = ?`, [req.params.id]);
+    const row = tx(() => {
+      run(
+        `UPDATE ${resource.table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND school_id = ?`,
+        [...cols.map((c) => values[c]), nowIso(), req.params.id, schoolId],
+      );
+      const updated = get(`SELECT * FROM ${resource.table} WHERE id = ?`, [req.params.id]);
+      afterUpdate(key, updated, existing, { schoolId, user: req.user });
+      return updated;
+    });
     audit(req, {
       action: 'update',
       module: resource.module,
@@ -359,7 +377,11 @@ router.delete('/:resource/:id', (req, res, next) => {
     const schoolId = requireTenant(req);
     const existing = get(`SELECT * FROM ${resource.table} WHERE id = ? AND school_id = ?`, [req.params.id, schoolId]);
     if (!existing) throw notFound();
-    run(`DELETE FROM ${resource.table} WHERE id = ? AND school_id = ?`, [req.params.id, schoolId]);
+    prepareDelete(key, existing);
+    tx(() => {
+      run(`DELETE FROM ${resource.table} WHERE id = ? AND school_id = ?`, [req.params.id, schoolId]);
+      afterDelete(key, existing, { schoolId, user: req.user });
+    });
     audit(req, {
       action: 'delete',
       module: resource.module,
