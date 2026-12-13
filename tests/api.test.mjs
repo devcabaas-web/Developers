@@ -170,10 +170,14 @@ test('academic structure can be created and read back', async () => {
   assert.equal(subject.status, 201);
   state.subjectId = subject.body.data.id;
 
-  const list = await api('GET', '/api/classes?page=1&page_size=5');
+  const list = await api('GET', '/api/classes?query=Grade%209A&page=1&page_size=5');
   assert.equal(list.status, 200);
-  assert.equal(list.body.total, 1);
-  assert.equal(list.body.data[0].name, 'Grade 9A');
+  assert.ok(list.body.total >= 1);
+  assert.ok(list.body.data.some((row) => row.name === 'Grade 9A'));
+
+  const paged = await api('GET', '/api/classes?page=1&page_size=2');
+  assert.equal(paged.body.pageSize, 2);
+  assert.equal(paged.body.data.length, 2, 'page_size limits the page');
 
   const filtered = await api('GET', '/api/subjects?query=Math');
   assert.equal(filtered.body.total, 1);
@@ -323,8 +327,9 @@ test('exam marks produce grades, results and report cards', async () => {
 
   const results = await api('GET', `/api/results?exam_id=${state.examId}&class_id=${state.classId}`);
   assert.equal(results.status, 200);
-  assert.ok(results.body.students.length >= 3);
-  assert.ok(results.body.students[0].total !== undefined);
+  assert.ok(results.body.rows.length >= 3);
+  assert.ok(results.body.rows[0].obtained !== undefined);
+  assert.ok(results.body.rows.some((row) => row.rank === 1), 'ranked results');
 
   const card = await api('GET', `/api/report-card/${state.students[0].id}?exam_id=${state.examId}`);
   assert.equal(card.status, 200);
@@ -380,7 +385,7 @@ test('library, transport and inventory modules store real rows', async () => {
   assert.equal(book.status, 201, JSON.stringify(book.body));
 
   const loan = await api('POST', '/api/book_loans', {
-    body: { book_id: book.body.data.id, student_id: state.students[0].id, borrowed_at: '2026-09-18', due_date: '2026-10-02' },
+    body: { book_id: book.body.data.id, student_id: state.students[0].id, issued_at: '2026-09-18', due_date: '2026-10-02' },
   });
   assert.equal(loan.status, 201, JSON.stringify(loan.body));
 
@@ -410,10 +415,18 @@ test('theme customisation is saved per school and can be reset', async () => {
     body: {
       mode: 'dark',
       colors: { primary: '#7c3aed', sidebar: '#111827', background: '#0b1120', card: '#111827', text: '#f8fafc' },
-      fonts: { app: 'Poppins', heading: 'Manrope', body: 'Inter', dashboard: 'Poppins', table: 'Inter', button: 'Inter' },
-      font_size: 16,
-      font_weight: 500,
-      letter_spacing: 0.2,
+      typography: {
+        fontFamily: 'Inter',
+        headingFont: 'Manrope',
+        bodyFont: 'Inter',
+        dashboardFont: 'Poppins',
+        tableFont: 'Inter',
+        buttonFont: 'Inter',
+        baseSize: 16,
+        headingWeight: 600,
+        bodyWeight: 400,
+        letterSpacing: 0.2,
+      },
     },
   });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
@@ -421,7 +434,8 @@ test('theme customisation is saved per school and can be reset', async () => {
   assert.equal(saved.body.theme.colors.primary, '#7c3aed');
 
   const read = await api('GET', '/api/settings/theme');
-  assert.equal(read.body.theme.fonts.heading, 'Manrope');
+  assert.equal(read.body.theme.typography.headingFont, 'Manrope');
+  assert.equal(read.body.theme.typography.baseSize, 16);
 
   const me = await api('GET', '/api/auth/me');
   assert.equal(me.body.theme.colors.primary, '#7c3aed');
@@ -443,7 +457,8 @@ test('audit log records privileged activity', async () => {
 test('backup export contains real schema and rows', async () => {
   const stats = await api('GET', '/api/backup/stats');
   assert.equal(stats.status, 200);
-  assert.ok(stats.body.tables > 10);
+  assert.ok(Array.isArray(stats.body.tables) && stats.body.tables.length > 10);
+  assert.ok(stats.body.database_bytes > 0);
 
   const dump = await api('GET', '/api/backup/download');
   assert.equal(dump.status, 200);
