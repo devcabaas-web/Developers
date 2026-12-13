@@ -31,10 +31,17 @@ async function open() {
     handle = new DatabaseSync(DB_PATH);
     driverName = 'node:sqlite';
   } catch {
-    const mod = await import('better-sqlite3');
-    const Database = mod.default ?? mod;
-    handle = new Database(DB_PATH);
-    driverName = 'better-sqlite3';
+    try {
+      const mod = await import('better-sqlite3');
+      const Database = mod.default ?? mod;
+      handle = new Database(DB_PATH);
+      driverName = 'better-sqlite3';
+    } catch {
+      throw new Error(
+        `No SQLite driver available on node ${process.versions.node}. ` +
+          'Node 22.5+ ships the built-in node:sqlite driver the ERP uses; run the server with Node 22, 24 or 26 (see engines in package.json).',
+      );
+    }
   }
   handle.exec('PRAGMA journal_mode = WAL');
   handle.exec('PRAGMA foreign_keys = ON');
