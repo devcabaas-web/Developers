@@ -2,10 +2,12 @@ FROM node:26-alpine AS build
 RUN apk upgrade --no-cache
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+# Node 26 ships node:sqlite, so the optional better-sqlite3 fallback (used only on
+# older local runtimes) is not installed in the image.
+RUN npm install --omit=optional
 COPY . .
 # The build needs dev dependencies; they are removed before the copy below.
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev --omit=optional
 FROM node:26-alpine
 # The date keys the build cache so this layer installs today's OS fixes; AppJet keeps it current on deploy.
 RUN echo "os-refresh 2026-12-13" && apk upgrade --no-cache
