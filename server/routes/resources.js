@@ -149,7 +149,7 @@ function buildQuery(key, resource, req, { forExport = false } = {}) {
   const params = [schoolId];
   portalFilter(key, resource, req, where, params);
 
-  const q = String(req.query.q ?? '').trim();
+  const q = String(req.query.q ?? req.query.query ?? '').trim();
   if (q && resource.search?.length) {
     where.push(`(${resource.search.map((c) => `${c} LIKE ?`).join(' OR ')})`);
     for (const _ of resource.search) params.push(`%${q}%`);
@@ -225,7 +225,7 @@ router.get('/:resource/options', (req, res, next) => {
     const where = ['school_id = ?'];
     const params = [schoolId];
     portalFilter(key, resource, req, where, params);
-    const q = String(req.query.q ?? '').trim();
+    const q = String(req.query.q ?? req.query.query ?? '').trim();
     if (q && resource.search?.length) {
       where.push(`(${resource.search.map((c) => `${c} LIKE ?`).join(' OR ')})`);
       for (const _ of resource.search) params.push(`%${q}%`);

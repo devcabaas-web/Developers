@@ -166,7 +166,7 @@ test('academic structure can be created and read back', async () => {
   assert.equal(cls.status, 201);
   state.classId = cls.body.data.id;
 
-  const subject = await api('POST', '/api/subjects', { body: { code: 'MAT', name: 'Mathematics', is_core: true, credits: 4 } });
+  const subject = await api('POST', '/api/subjects', { body: { code: 'ALG', name: 'Algebra II', is_core: true, credits: 4 } });
   assert.equal(subject.status, 201);
   state.subjectId = subject.body.data.id;
 
@@ -179,8 +179,9 @@ test('academic structure can be created and read back', async () => {
   assert.equal(paged.body.pageSize, 2);
   assert.equal(paged.body.data.length, 2, 'page_size limits the page');
 
-  const filtered = await api('GET', '/api/subjects?query=Math');
+  const filtered = await api('GET', '/api/subjects?query=Algebra');
   assert.equal(filtered.body.total, 1);
+  assert.equal(filtered.body.data[0].code, 'ALG');
 });
 
 test('student CRUD persists real records with search and pagination', async () => {
@@ -334,7 +335,8 @@ test('exam marks produce grades, results and report cards', async () => {
   const card = await api('GET', `/api/report-card/${state.students[0].id}?exam_id=${state.examId}`);
   assert.equal(card.status, 200);
   assert.ok(card.body.student);
-  assert.ok(Array.isArray(card.body.subjects) && card.body.subjects.length >= 1);
+  assert.ok(Array.isArray(card.body.marks) && card.body.marks.length >= 1);
+  assert.ok(card.body.summary && card.body.summary.percent > 0);
 });
 
 test('fees, payments and balances are computed from the database', async () => {
@@ -407,7 +409,8 @@ test('library, transport and inventory modules store real rows', async () => {
 
   const dash = await api('GET', '/api/dashboard');
   assert.equal(dash.status, 200);
-  assert.ok(Array.isArray(dash.body.cards) && dash.body.cards.length > 0);
+  assert.ok(dash.body.totals && dash.body.totals.students >= 3);
+  assert.ok(dash.body.attendance && typeof dash.body.attendance.rate === 'number');
 });
 
 test('theme customisation is saved per school and can be reset', async () => {
@@ -462,7 +465,7 @@ test('backup export contains real schema and rows', async () => {
 
   const dump = await api('GET', '/api/backup/download');
   assert.equal(dump.status, 200);
-  assert.match(dump.text, /CREATE TABLE IF NOT EXISTS students/);
+  assert.match(dump.text, /CREATE TABLE students/);
   assert.match(dump.text, /Ahmed/);
 });
 
