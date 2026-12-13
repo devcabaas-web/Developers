@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "node server/index.js",
-    "build": "vite build --config client/vite.config.js",
+    "build": "vite build",
     "start": "node server/index.js",
     "test": "node --test tests/"
   },
